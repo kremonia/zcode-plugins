@@ -1,0 +1,50 @@
+{
+  "name": "usage-meters",
+  "version": "0.8.1",
+  "description": "Usage meters in ZCode: OpenCode Go limits, OpenRouter balance, Z.ai coding plan quotas, weekend-build pool with remaining tokens, pace markers, and automatic GLM-5.4 subagent switching between Coding Plan and the weekend build.",
+  "description_i18n": {
+    "ru": "Лимиты в ZCode: OpenCode Go, баланс OpenRouter, квоты Z.ai Coding Plan и статус ZCODE WEEKEND BUILD — инструменты, команда /usage и автообновляемая панель с переключением языка.",
+    "zh-CN": "在 ZCode 中查看 OpenCode Go 的 5 小时/每周/每月剩余额度与 OpenRouter 余额：go_usage / openrouter_credits 工具、/usage 命令及实时会话面板。"
+  },
+  "author": {
+    "name": "Alexander Cherny"
+  },
+  "keywords": [
+    "opencode",
+    "usage",
+    "limits",
+    "quota",
+    "balance",
+    "mcp",
+    "mcp-app",
+    "pace",
+    "forecast"
+  ],
+  "skills": "skills",
+  "commands": "commands",
+  "mcpServers": {
+    "usage_meters": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${ZCODE_PLUGIN_ROOT}/mcp/server.mjs"
+      ],
+      "timeoutMs": 30000
+    }
+  },
+  "ui": {
+    "surfaces": [
+      {
+        "id": "usage",
+        "title": {
+          "en": "Usage meters",
+          "ru": "Лимиты",
+          "zh-CN": "额度"
+        },
+        "server": "usage_meters",
+        "resourceUri": "ui://usage-meters/panel.html",
+        "availability": "session"
+      }
+    ]
+  }
+}

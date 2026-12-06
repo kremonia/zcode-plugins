@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${ZCODE_PLUGIN_ROOT}/mcp/weekend.mjs\" --auto --hook",
+            "timeoutMs": 20000,
+            "onError": "allow"
+          }
+        ]
+      }
+    ]
+  }
+}

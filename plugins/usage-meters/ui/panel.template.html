@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Usage meters</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --fg: #1a1c1f;
+    --muted: #5f6672;
+    --border: #e3e6ea;
+    --track: #e8ebef;
+    --ok: #2f9e44;
+    --warn: #d99a06;
+    --low: #d64545;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  }
+  :root[data-theme="dark"] {
+    --bg: #141619;
+    --card: #1d2025;
+    --fg: #e8eaed;
+    --muted: #a0a7b2;
+    --border: #2b2f36;
+    --track: #2b2f36;
+    --ok: #4cc26a;
+    --warn: #e8b13a;
+    --low: #ef6b6b;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font: 400 13px/1.4 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: 10px;
+  }
+  .panel { max-width: 860px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  h1 { font-size: 15px; font-weight: 500; margin: 0; letter-spacing: .01em; }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .stamp, .source { color: var(--muted); font-size: 11px; }
+  button {
+    font: inherit; font-size: 12px; color: var(--fg); background: var(--card);
+    border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px;
+    cursor: pointer; box-shadow: var(--shadow);
+  }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: .6; cursor: default; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; box-shadow: var(--shadow);
+  }
+  h2 { font-size: 12px; font-weight: 500; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .meter { margin-bottom: 8px; }
+  .meter:last-of-type { margin-bottom: 2px; }
+  .meter-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+  .nums { display: flex; align-items: baseline; gap: 6px; }
+  .label { color: var(--fg); font-size: 12px; }
+  .val { font-variant-numeric: tabular-nums; font-weight: 500; font-size: 12px; }
+  .pace { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--muted); }
+  .pace[data-level="ok"] { color: var(--ok); }
+  .pace[data-level="warn"] { color: var(--warn); }
+  .pace[data-level="low"] { color: var(--low); }
+  .track { height: 4px; background: var(--track); border-radius: 999px; position: relative; }
+  .fill { height: 100%; border-radius: 999px; background: var(--ok); transition: width .35s ease, background-color .2s ease; }
+  .marker {
+    position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px;
+    border-radius: 2px; background: var(--fg); opacity: .6; pointer-events: none;
+  }
+  .marker[hidden] { display: none; }
+  .fill[data-level="warn"] { background: var(--warn); }
+  .fill[data-level="low"] { background: var(--low); }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .sub[data-level="low"] { color: var(--low); }
+  .balance { font-size: 20px; line-height: 1.15; font-weight: 500; font-variant-numeric: tabular-nums; margin-bottom: 1px; }
+  .big-sub { color: var(--muted); font-size: 11px; margin-bottom: 5px; font-variant-numeric: tabular-nums; }
+  .source { min-height: 12px; }
+  .source[data-level="low"] { color: var(--low); }
+  .chip { font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 6px; letter-spacing: 0; text-transform: none; }
+  .chip[data-level="ok"] { color: var(--ok); }
+  .chip[data-level="warn"] { color: var(--warn); }
+  .chip[data-level="low"] { color: var(--low); }
+  .meter.changed .fill { animation: changed .8s ease; }
+  @keyframes changed { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } .meter.changed .fill { animation: none; } }
+</style>
+</head>
+<body>
+<div class="panel" id="app">
+  <header>
+    <h1 id="title">Usage meters</h1>
+    <div class="actions">
+      <span class="stamp" id="stamp" aria-live="polite"></span>
+      <button type="button" id="refresh">Refresh</button>
+    </div>
+  </header>
+  <div class="grid">
+    <section class="card" id="go">
+      <h2>OpenCode Go</h2>
+      <div class="meter" id="m-rolling">
+        <div class="meter-head"><span class="label" id="lbl-rolling">5 hours</span><span class="nums"><span class="val">—</span><span class="pace" hidden></span></span></div>
+        <div class="track"><div class="fill"></div><div class="marker" hidden></div></div>
+        <div class="sub"></div>
+      </div>
+      <div class="meter" id="m-weekly">
+        <div class="meter-head"><span class="label" id="lbl-weekly">Weekly</span><span class="nums"><span class="val">—</span><span class="pace" hidden></span></span></div>
+        <div class="track"><div class="fill"></div><div class="marker" hidden></div></div>
+        <div class="sub"></div>
+      </div>
+      <div class="meter" id="m-monthly">
+        <div class="meter-head"><span class="label" id="lbl-monthly">Monthly</span><span class="nums"><span class="val">—</span><span class="pace" hidden></span></span></div>
+        <div class="track"><div class="fill"></div><div class="marker" hidden></div></div>
+        <div class="sub"></div>
+      </div>
+      <div class="source" id="go-status"></div>
+    </section>
+    <section class="card" id="or">
+      <h2>OpenRouter</h2>
+      <div class="big-sub" id="or-balance-label"></div>
+      <div class="balance" id="or-balance">—</div>
+      <div class="big-sub" id="or-used"></div>
+      <div class="meter" id="m-key">
+        <div class="meter-head"><span class="label">Key</span><span class="val">—</span></div>
+        <div class="track"><div class="fill"></div></div>
+        <div class="sub"></div>
+      </div>
+      <div class="source" id="or-status"></div>
+    </section>
+    <section class="card" id="zai">
+      <h2>Z.ai<span class="chip" id="zai-level"></span></h2>
+      <div id="zai-meters"></div>
+      <div class="source" id="zai-status"></div>
+    </section>
+    <section class="card" id="sp">
+      <h2><span id="sp-name">ZCODE WEEKEND BUILD</span><span class="chip" id="sp-status"></span></h2>
+      <div class="balance" id="sp-pool">—</div>
+      <div class="big-sub" id="sp-model"></div>
+      <div class="big-sub" id="sp-until"></div>
+      <div class="source" id="sp-note"></div>
+    </section>
+  </div>
+</div>
+<script>__APP_SCRIPT__</script>
+</body>
+</html>

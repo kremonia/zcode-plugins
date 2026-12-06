@@ -1,0 +1,27 @@
+{
+  "name": "zcode-plugins",
+  "description": "ZCode plugins by Kremonia: usage meters with pace and the ZCODE WEEKEND BUILD switcher.",
+  "owner": {
+    "name": "Alexander Cherny",
+    "url": "https://github.com/kremonia"
+  },
+  "plugins": [
+    {
+      "name": "usage-meters",
+      "source": "./plugins/usage-meters",
+      "version": "0.8.1",
+      "description": "Every provider quota in one ZCode panel — OpenCode Go, OpenRouter, Z.ai and the weekend build — with pace markers, burn-out forecasts and automatic weekend subagent switching.",
+      "displayName": "Usage Meters",
+      "displayName_i18n": {
+        "ru": "Лимиты",
+        "zh-CN": "额度"
+      },
+      "description_i18n": {
+        "ru": "Все квоты провайдеров в одной панели ZCode: OpenCode Go, OpenRouter, Z.ai и Weekend build — с темпом расхода, прогнозом и автопереключением субагентов.",
+        "zh-CN": "在 ZCode 一个面板里查看所有额度：OpenCode Go、OpenRouter、Z.ai 与 Weekend build，带节奏标记、耗尽预测和周末子代理自动切换。"
+      },
+      "category": "utilities",
+      "icon": "https://raw.githubusercontent.com/kremonia/zcode-plugins/main/plugins/usage-meters/icon.png"
+    }
+  ]
+}
