@@ -9,8 +9,8 @@
     {
       "name": "usage-meters",
       "source": "./plugins/usage-meters",
-      "version": "0.8.1",
-      "description": "Every provider quota in one ZCode panel — OpenCode Go, OpenRouter, Z.ai and the weekend build — with pace markers, burn-out forecasts and automatic weekend subagent switching.",
+      "version": "0.8.2",
+      "description": "Usage meters in ZCode: OpenCode Go limits, OpenRouter balance, Z.ai coding plan quotas, weekend-build pool with remaining tokens, pace markers, and automatic GLM-5.4 subagent switching between Coding Plan and the weekend build.",
       "displayName": "Usage Meters",
       "displayName_i18n": {
         "ru": "Лимиты",

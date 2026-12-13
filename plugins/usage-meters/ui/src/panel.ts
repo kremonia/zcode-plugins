@@ -98,6 +98,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     runsOut: "runs out {time}",
     paceTip: "used {used}% with {elapsed}% of the window elapsed · forecast {forecast}% by reset",
     budgetTip: "used {used}% at a monthly budget of {budget}% · forecast {forecast}% by reset",
+    capTip: "used {used}% — the cap is hit before the reset",
     weeklyHalf: "weekly limit = ½ of monthly · {used}% of the monthly pool spent",
     capNote: "forecast limited by the weekly cap (≤50% of the month per 7 days)",
     weeklyCap: "weekly cap",
@@ -133,6 +134,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     runsOut: "кончится {time}",
     paceTip: "израсходовано {used}% при {elapsed}% окна · прогноз {forecast}% к сбросу",
     budgetTip: "израсходовано {used}% при месячном бюджете {budget}% · прогноз {forecast}% к сбросу",
+    capTip: "израсходовано {used}% — потолок будет достигнут до сброса",
     weeklyHalf: "недельный лимит = ½ месячного · израсходовано {used}% месячного пула",
     capNote: "прогноз ограничен недельным лимитом (≤50% месяца за 7 дней)",
     weeklyCap: "недельный лимит",
@@ -168,13 +170,14 @@ const I18N: Record<Lang, Record<string, string>> = {
     runsOut: "将在 {time} 耗尽",
     paceTip: "窗口已过 {elapsed}%，已用 {used}% · 预计到重置用 {forecast}%",
     budgetTip: "月预算 {budget}%，已用 {used}% · 预计到重置用 {forecast}%",
+    capTip: "已用 {used}% — 将在重置前触顶",
     weeklyHalf: "每周额度 = 月额度的一半 · 已用月额度 {used}%",
     capNote: "预测受每周上限限制（每 7 天最多用 50% 月额度）",
     weeklyCap: "周上限",
   },
 };
 
-const app = new App({ name: "usage-meters-panel", version: "0.8.1" }, {});
+const app = new App({ name: "usage-meters-panel", version: "0.8.2" }, {});
 let go: GoStruct | null = null;
 let or: OrStruct | null = null;
 let zai: ZaiStruct | null = null;
@@ -281,14 +284,21 @@ function applyPace(el: HTMLElement, pace: Pace | null | undefined, resetText: st
     }
   }
   if (active) {
-    const budget = Number(pace!.budgetUsedPct);
-    const tip = Number.isFinite(budget)
-      ? t("budgetTip", { used: String(pace!.usedPct ?? "?"), budget: String(budget), forecast: String(pace!.forecastPct ?? "?") })
-      : t("paceTip", {
-          used: String(pace!.usedPct ?? "?"),
-          elapsed: String(pace!.elapsedPct),
-          forecast: String(pace!.forecastPct ?? "?"),
-        });
+    const rawBudget = pace!.budgetUsedPct;
+    const hasBudget = rawBudget !== null && rawBudget !== undefined && Number.isFinite(Number(rawBudget));
+    const tip = pace!.willRunOut
+      ? t("capTip", { used: String(pace!.usedPct ?? "?") })
+      : hasBudget
+        ? t("budgetTip", {
+            used: String(pace!.usedPct ?? "?"),
+            budget: String(Number(rawBudget)),
+            forecast: String(pace!.forecastPct ?? "?"),
+          })
+        : t("paceTip", {
+            used: String(pace!.usedPct ?? "?"),
+            elapsed: String(pace!.elapsedPct),
+            forecast: String(pace!.forecastPct ?? "?"),
+          });
     el.title = `${t("reset")} ${resetText}${note ? ` · ${note}` : ""} · ${tip}`;
   } else {
     el.removeAttribute("title");

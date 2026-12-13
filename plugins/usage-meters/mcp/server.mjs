@@ -19,8 +19,8 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { weekendSwitch } from './weekend.mjs';
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ZCode-usage-meters/0.8.1';
-const VERSION = '0.8.1';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ZCode-usage-meters/0.8.2';
+const VERSION = '0.8.2';
 const GO_URL = 'https://opencode.ai/inference/go/v1/usage';
 const OR_CREDITS_URL = 'https://openrouter.ai/api/v1/credits';
 const OR_KEY_URL = 'https://openrouter.ai/api/v1/key';
@@ -195,7 +195,9 @@ function computePace(usedPct, resetIso, windowMs, budget = null) {
   const ratio = budgetUsedPct !== null ? used / budgetUsedPct : used / elapsedPct;
   const forecastPct = Math.round((used / elapsedMs) * windowMs);
   const willRunOut = used > 0 && forecastPct > 100;
-  const exhaustsAt = willRunOut ? new Date(start + (windowMs * 100) / used).toISOString() : null;
+  // Time to the cap at the current rate: the remaining share over the rate observed
+  // so far (used/elapsed), i.e. start + elapsed * 100/used — NOT the full window.
+  const exhaustsAt = willRunOut ? new Date(start + (elapsedMs * 100) / used).toISOString() : null;
   const status = willRunOut ? 'short' : ratio > 1.25 ? 'over' : ratio < 0.75 ? 'under' : 'on';
   return {
     ...base,
@@ -251,7 +253,7 @@ function paceLine(label, p, monthShare = 1) {
   if (!p || p.status === 'early' || p.hide) return null;
   const ratio = p.ratio === 0 ? '×0' : `×${p.ratio < 0.1 ? p.ratio.toFixed(2) : p.ratio.toFixed(1)}`;
   const asMonth = monthShare !== 1 && Number.isFinite(p.forecastPct) ? ` = ${Math.round(p.forecastPct * monthShare)}% месяца` : '';
-  if (p.willRunOut) return `  ${label.padEnd(10)} ${ratio} · ⚠ кончится ${fmtLocal(p.exhaustsAt)} (прогноз ${p.forecastPct}% к сбросу${asMonth})`;
+  if (p.willRunOut) return `  ${label.padEnd(10)} ${ratio} · ⚠ кончится ${fmtLocal(p.exhaustsAt)} (раньше сброса)`;
   return `  ${label.padEnd(10)} ${ratio} · хватит до сброса (к сбросу ~${p.forecastPct}%${asMonth})`;
 }
 
@@ -300,7 +302,8 @@ function goBlock(usage) {
     if (pl) paceLines.push(pl);
     if (pace && pace.status !== 'early') {
       const budgetTxt = Number.isFinite(pace.budgetUsedPct) ? `, бюджет ${pace.budgetUsedPct}%` : '';
-      details.push(`  · темп ${pace.ratio}×${budgetTxt} · прогноз к сбросу ${pace.forecastPct}%`);
+      const tail = pace.willRunOut ? 'упрётся в потолок до сброса' : `прогноз к сбросу ${pace.forecastPct}%`;
+      details.push(`  · темп ${pace.ratio}×${budgetTxt} · ${tail}`);
     }
     if (key === 'weekly') {
       weekly = { used, resetsAt: m.resetsAt };
@@ -576,7 +579,10 @@ async function fetchZaiUsage() {
     const pace = computePace(pct, resetsAt, zaiWindowMs(lim));
     const pl = paceLine(label, pace);
     if (pl) paceLines.push(pl);
-    if (pace && pace.status !== 'early') details.push(`  · темп ${pace.ratio}× · прогноз к сбросу ${pace.forecastPct}%`);
+    if (pace && pace.status !== 'early') {
+      const tail = pace.willRunOut ? 'упрётся в потолок до сброса' : `прогноз к сбросу ${pace.forecastPct}%`;
+      details.push(`  · темп ${pace.ratio}× · ${tail}`);
+    }
     meters.push({ id: `${lim.type}-${i}`, label, type: lim.type, used, total, remaining, resetsAt, pace });
   });
 
