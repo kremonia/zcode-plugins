@@ -19,8 +19,8 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { weekendSwitch } from './weekend.mjs';
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ZCode-usage-meters/0.8.2';
-const VERSION = '0.8.2';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ZCode-usage-meters/0.8.3';
+const VERSION = '0.8.3';
 const GO_URL = 'https://opencode.ai/inference/go/v1/usage';
 const OR_CREDITS_URL = 'https://openrouter.ai/api/v1/credits';
 const OR_KEY_URL = 'https://openrouter.ai/api/v1/key';
@@ -250,7 +250,7 @@ function simulateMonthly(usedPct, windowMs, resetIso, weeklyUsedPct, weeklyReset
 }
 
 function paceLine(label, p, monthShare = 1) {
-  if (!p || p.status === 'early' || p.hide) return null;
+  if (!p || p.status === 'early' || p.hide || p.usedPct >= 100) return null;
   const ratio = p.ratio === 0 ? '×0' : `×${p.ratio < 0.1 ? p.ratio.toFixed(2) : p.ratio.toFixed(1)}`;
   const asMonth = monthShare !== 1 && Number.isFinite(p.forecastPct) ? ` = ${Math.round(p.forecastPct * monthShare)}% месяца` : '';
   if (p.willRunOut) return `  ${label.padEnd(10)} ${ratio} · ⚠ кончится ${fmtLocal(p.exhaustsAt)} (раньше сброса)`;
@@ -302,7 +302,7 @@ function goBlock(usage) {
     if (pl) paceLines.push(pl);
     if (pace && pace.status !== 'early') {
       const budgetTxt = Number.isFinite(pace.budgetUsedPct) ? `, бюджет ${pace.budgetUsedPct}%` : '';
-      const tail = pace.willRunOut ? 'упрётся в потолок до сброса' : `прогноз к сбросу ${pace.forecastPct}%`;
+      const tail = pace.usedPct >= 100 ? 'лимит исчерпан' : pace.willRunOut ? 'упрётся в потолок до сброса' : `прогноз к сбросу ${pace.forecastPct}%`;
       details.push(`  · темп ${pace.ratio}×${budgetTxt} · ${tail}`);
     }
     if (key === 'weekly') {
@@ -580,7 +580,7 @@ async function fetchZaiUsage() {
     const pl = paceLine(label, pace);
     if (pl) paceLines.push(pl);
     if (pace && pace.status !== 'early') {
-      const tail = pace.willRunOut ? 'упрётся в потолок до сброса' : `прогноз к сбросу ${pace.forecastPct}%`;
+      const tail = pace.usedPct >= 100 ? 'лимит исчерпан' : pace.willRunOut ? 'упрётся в потолок до сброса' : `прогноз к сбросу ${pace.forecastPct}%`;
       details.push(`  · темп ${pace.ratio}× · ${tail}`);
     }
     meters.push({ id: `${lim.type}-${i}`, label, type: lim.type, used, total, remaining, resetsAt, pace });
@@ -691,7 +691,25 @@ async function fetchStartPlan() {
   const plans = Array.isArray(r.data?.data?.plans) ? r.data.data.plans : [];
   const plan = plans.find((p) => String(p?.status ?? '').toLowerCase() === 'active') ?? plans[0] ?? null;
   if (!plan) {
-    return { ok: false, struct: { kind: 'startplan', error: 'ZCode не вернул ни одного плана.' }, text: 'ZCode не вернул ни одного плана.' };
+    return {
+      ok: true,
+      struct: {
+        kind: 'startplan',
+        name: 'ZCODE WEEKEND BUILD',
+        status: 'none',
+        startsAt: null,
+        endsAt: null,
+        model: '—',
+        grantUnits: 0,
+        totalUnits: 0,
+        usedUnits: null,
+        remainingUnits: null,
+        pctLeft: null,
+        observedAt: null,
+        source: resolved.source,
+      },
+      text: 'Weekend build (ZCODE WEEKEND BUILD)\n  Статус: плана нет (не активен)',
+    };
   }
   const ent = Array.isArray(plan.entitlements) && plan.entitlements.length ? plan.entitlements[0] : {};
   const endsMs = Number(plan.ends_at) * 1000;

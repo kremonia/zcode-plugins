@@ -86,6 +86,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     spExpired: "expired",
     spPending: "pending",
     spUnknown: "unknown",
+    spNone: "no plan",
     spTokens: "tokens",
     spUntil: "until",
     spNote: "remaining is shown only in ZCode's native card",
@@ -96,6 +97,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     monthly: "Monthly",
     toolCalls: "Tool calls",
     runsOut: "runs out {time}",
+    exhausted: "limit reached",
     paceTip: "used {used}% with {elapsed}% of the window elapsed · forecast {forecast}% by reset",
     budgetTip: "used {used}% at a monthly budget of {budget}% · forecast {forecast}% by reset",
     capTip: "used {used}% — the cap is hit before the reset",
@@ -122,6 +124,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     spExpired: "истёк",
     spPending: "ожидает",
     spUnknown: "неизвестно",
+    spNone: "нет плана",
     spTokens: "токенов",
     spUntil: "до",
     spNote: "остаток — только в нативной карточке ZCode",
@@ -132,6 +135,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     monthly: "Месяц",
     toolCalls: "Вызовы",
     runsOut: "кончится {time}",
+    exhausted: "лимит исчерпан",
     paceTip: "израсходовано {used}% при {elapsed}% окна · прогноз {forecast}% к сбросу",
     budgetTip: "израсходовано {used}% при месячном бюджете {budget}% · прогноз {forecast}% к сбросу",
     capTip: "израсходовано {used}% — потолок будет достигнут до сброса",
@@ -158,6 +162,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     spExpired: "已过期",
     spPending: "待生效",
     spUnknown: "未知",
+    spNone: "无计划",
     spTokens: "个 token",
     spUntil: "截止",
     spNote: "剩余额度仅在 ZCode 原生卡片中显示",
@@ -168,6 +173,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     monthly: "每月",
     toolCalls: "工具调用",
     runsOut: "将在 {time} 耗尽",
+    exhausted: "额度已用尽",
     paceTip: "窗口已过 {elapsed}%，已用 {used}% · 预计到重置用 {forecast}%",
     budgetTip: "月预算 {budget}%，已用 {used}% · 预计到重置用 {forecast}%",
     capTip: "已用 {used}% — 将在重置前触顶",
@@ -177,7 +183,7 @@ const I18N: Record<Lang, Record<string, string>> = {
   },
 };
 
-const app = new App({ name: "usage-meters-panel", version: "0.8.2" }, {});
+const app = new App({ name: "usage-meters-panel", version: "0.8.3" }, {});
 let go: GoStruct | null = null;
 let or: OrStruct | null = null;
 let zai: ZaiStruct | null = null;
@@ -305,7 +311,9 @@ function applyPace(el: HTMLElement, pace: Pace | null | undefined, resetText: st
   }
 }
 
-function resetLine(resetText: string, pace: Pace | null | undefined): { text: string; level: string } {
+function resetLine(resetText: string, pace: Pace | null | undefined, remaining: number): { text: string; level: string } {
+  // Already at zero: the useful information is when the bucket refills, not a past ETA.
+  if (remaining <= 0) return { text: `${t("exhausted")} · ${t("reset")} ${resetText}`, level: "low" };
   if (pace?.willRunOut && pace.exhaustsAt) {
     const cap = pace.weeklyCapped ? ` · ${t("weeklyCap")}` : "";
     return { text: `⚠ ${t("runsOut", { time: fmtUntil(pace.exhaustsAt) })}${cap}`, level: "low" };
@@ -343,7 +351,7 @@ function renderMeter(root: HTMLElement, meter: Meter | undefined, resetText: str
     ? Math.max(0, Number(meter.remaining))
     : Math.max(0, 100 - used);
   const bad = String(meter.status ?? "ok") !== "ok";
-  const line = resetLine(resetText, meter.pace);
+  const line = resetLine(resetText, meter.pace, remaining);
   const note =
     typeof meter.monthlyShare === "number"
       ? t("weeklyHalf", { used: String(meter.monthlyShare) })
@@ -351,7 +359,8 @@ function renderMeter(root: HTMLElement, meter: Meter | undefined, resetText: str
         ? t("capNote")
         : undefined;
   val.textContent = `${remaining}%`;
-  sub.textContent = (bad ? `⚠ ${meter.status} · ` : "") + line.text;
+  const warn = bad ? `⚠ ${meter.status} · ` : remaining <= 0 ? "⚠ " : "";
+  sub.textContent = warn + line.text;
   sub.dataset.level = line.level;
   fill.style.width = remaining + "%";
   fill.dataset.level = bad ? "low" : level(remaining);
@@ -447,9 +456,12 @@ function zaiRow(m: ZaiMeter): HTMLElement {
   sub.className = "sub";
   const kind = m.label === "5 hours" ? "rolling" : m.label === "Weekly" ? "weekly" : "tool";
   const resetText = fmtReset(m.resetsAt, kind);
-  const line = resetLine(resetText, m.pace);
+  const line = resetLine(resetText, m.pace, m.remaining);
+  const warn = m.remaining <= 0 ? "⚠ " : "";
   sub.textContent =
-    (m.type === "TIME_LIMIT" && typeof m.total === "number" ? `${m.used} / ${m.total} · ` : "") + line.text;
+    warn +
+    (m.type === "TIME_LIMIT" && typeof m.total === "number" ? `${m.used} / ${m.total} · ` : "") +
+    line.text;
   sub.dataset.level = line.level;
   row.append(head, track, sub);
   applyPace(row, m.pace, resetText);
@@ -499,8 +511,23 @@ function renderStartPlan() {
   nameEl.textContent = startPlan.name ?? "ZCODE WEEKEND BUILD";
   const st = String(startPlan.status ?? "unknown");
   status.textContent =
-    st === "active" ? t("spActive") : st === "expired" ? t("spExpired") : st === "pending" ? t("spPending") : t("spUnknown");
-  status.dataset.level = st === "active" ? "ok" : st === "expired" ? "low" : "warn";
+    st === "active"
+      ? t("spActive")
+      : st === "expired"
+        ? t("spExpired")
+        : st === "pending"
+          ? t("spPending")
+          : st === "none"
+            ? t("spNone")
+            : t("spUnknown");
+  status.dataset.level = st === "active" ? "ok" : st === "expired" ? "low" : st === "none" ? "" : "warn";
+  if (st === "none") {
+    poolEl.textContent = "—";
+    modelEl.textContent = "";
+    untilEl.textContent = "";
+    noteEl.textContent = "";
+    return;
+  }
   const hasBalance = typeof startPlan.remainingUnits === "number";
   const total = Number(startPlan.totalUnits ?? startPlan.grantUnits ?? 0);
   const fmt = (n: number) => new Intl.NumberFormat(localeTag).format(n);

@@ -1,6 +1,6 @@
 {
   "name": "usage-meters",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Usage meters in ZCode: OpenCode Go limits, OpenRouter balance, Z.ai coding plan quotas, weekend-build pool with remaining tokens, pace markers, and automatic GLM-5.4 subagent switching between Coding Plan and the weekend build.",
   "description_i18n": {
     "ru": "Лимиты в ZCode: OpenCode Go, баланс OpenRouter, квоты Z.ai Coding Plan и статус ZCODE WEEKEND BUILD — инструменты, команда /usage и автообновляемая панель с переключением языка.",
